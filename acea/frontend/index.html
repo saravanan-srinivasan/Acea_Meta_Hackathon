@@ -1,0 +1,1965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ACEA — Autonomous Enterprise ChaosOps Arena</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.4/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1117;
+    --surface2: #161b22;
+    --surface3: #1c2330;
+    --border: #21262d;
+    --border2: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --dim: #484f58;
+    --accent: #58a6ff;
+    --accent2: #1f6feb;
+    --green: #3fb950;
+    --green-dim: #1a3624;
+    --yellow: #d29922;
+    --yellow-dim: #2d2205;
+    --orange: #f0883e;
+    --orange-dim: #341a04;
+    --red: #f85149;
+    --red-dim: #3d0d0c;
+    --purple: #bc8cff;
+    --purple-dim: #2a1a4a;
+    --cyan: #39d353;
+    --grid: rgba(33, 38, 45, 0.5);
+    --glow: rgba(88, 166, 255, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: #ffffff;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .app-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .app-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-badge {
+    background: linear-gradient(135deg, #f85149, #ff9500);
+    color: #fff;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+  }
+
+  .app-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.5px;
+  }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .diff-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: #ffffff;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .diff-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .diff-btn.active { background: var(--accent2); border-color: var(--accent); color: #fff; font-weight: 700; }
+
+  .control-btn {
+    background: linear-gradient(135deg, #238636, #2ea043);
+    border: 1px solid #2ea043;
+    color: #fff;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .control-btn:hover { background: linear-gradient(135deg, #2ea043, #3fb950); }
+  .control-btn.stop { background: linear-gradient(135deg, #b91c1c, #f85149); border-color: #f85149; }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--dim);
+    animation: none;
+  }
+  .status-dot.live { background: var(--green); animation: pulse-green 2s infinite; }
+  .status-dot.warn { background: var(--yellow); animation: pulse-yellow 1s infinite; }
+  .status-dot.crit { background: var(--red); animation: pulse-red 0.5s infinite; }
+
+  @keyframes pulse-green { 0%,100%{box-shadow:0 0 0 0 rgba(63,185,80,0.4)} 50%{box-shadow:0 0 0 6px rgba(63,185,80,0)} }
+  @keyframes pulse-yellow { 0%,100%{box-shadow:0 0 0 0 rgba(210,153,34,0.4)} 50%{box-shadow:0 0 0 6px rgba(210,153,34,0)} }
+  @keyframes pulse-red { 0%,100%{box-shadow:0 0 0 0 rgba(248,81,73,0.5)} 50%{box-shadow:0 0 0 8px rgba(248,81,73,0)} }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: minmax(250px, 1fr);
+    gap: 8px;
+    padding: 16px;
+    background: var(--bg);
+    height: calc(100vh - 45px);
+  }
+
+  .grid-span-tall { grid-row: span 2; }
+  .grid-span-wide { grid-column: span 2; }
+
+  .panel {
+    background: var(--surface);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-radius: 4px;
+  }
+
+  .panel-header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .panel-title .icon { font-size: 14px; }
+
+  .panel-meta {
+    font-size: 11px;
+    color: #ffffff;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    font-size: 13px;
+  }
+
+  .panel-body::-webkit-scrollbar { width: 6px; }
+  .panel-body::-webkit-scrollbar-track { background: var(--surface); }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* ── Severity badges ── */
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .badge-critical { background: var(--red-dim); color: #ff9999; border: 1px solid rgba(248,81,73,0.6); }
+  .badge-high     { background: var(--orange-dim); color: #ffbb99; border: 1px solid rgba(240,136,62,0.6); }
+  .badge-medium   { background: var(--yellow-dim); color: #ffdd99; border: 1px solid rgba(210,153,34,0.6); }
+  .badge-low      { background: var(--green-dim); color: #99ff99; border: 1px solid rgba(63,185,80,0.6); }
+  .badge-info     { background: rgba(88,166,255,0.15); color: #99ccff; border: 1px solid rgba(88,166,255,0.6); }
+
+  /* ── Incident Panel ── */
+  .incident-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    transition: all 0.15s;
+  }
+  .incident-item:hover { background: var(--surface3); border-color: rgba(88,166,255,0.4); }
+  .incident-item:last-child { margin-bottom: 0; }
+
+  .incident-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .incident-id {
+    font-size: 11px;
+    color: #ffffff;
+    font-family: 'Space Mono', monospace;
+    font-weight: 600;
+  }
+
+  .incident-desc {
+    font-size: 12px;
+    color: #ffffff;
+    line-height: 1.4;
+    margin-bottom: 4px;
+
+  .incident-services {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .svc-tag {
+    background: rgba(88,166,255,0.15);
+    border: 1px solid rgba(88,166,255,0.4);
+    color: #99ccff;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .incident-timer {
+    font-size: 11px;
+    color: #cccccc;
+    margin-top: 0;
+  }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 120px;
+    color: #ffffff;
+    font-size: 13px;
+    gap: 8px;
+    font-weight: 500;
+  }
+
+  .empty-state .icon { font-size: 32px; opacity: 0.6; }
+
+  /* ── Agent Decision Panel ── */
+  .action-item {
+    display: flex;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(148,161,178,0.12);
+    animation: slideIn 0.25s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-9px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .action-item:hover {
+    background: rgba(88,166,255,0.08);
+  }
+
+  .action-timeline {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 18px;
+  }
+
+  .timeline-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px rgba(88,166,255,0.35);
+  }
+
+  .timeline-line {
+    flex: 1;
+    width: 2px;
+    margin-top: 6px;
+    background: linear-gradient(180deg, rgba(88,166,255,0.35) 0%, rgba(88,166,255,0.05) 100%);
+  }
+
+  .action-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 0;
+  }
+
+  .action-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .action-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 20px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text);
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+
+  .action-type {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid;
+    letter-spacing: 0.02em;
+  }
+
+  .action-target {
+    font-size: 12px;
+    color: #f5fbff;
+    font-weight: 700;
+    flex: 1;
+    min-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .action-desc {
+    font-size: 12px;
+    color: #e8f4ff;
+    line-height: 1.7;
+    padding: 12px 14px;
+    background: rgba(88,166,255,0.08);
+    border-radius: 10px;
+    border: 1px solid rgba(88,166,255,0.18);
+  }
+
+  .action-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .reward-block {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: rgba(75,240,141,0.1);
+    border: 1px solid rgba(63,185,80,0.24);
+    border-radius: 999px;
+    font-size: 11px;
+    color: #f5fbff;
+  }
+
+  .reward-label {
+    color: #d4eeff;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .reward-val {
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    color: #3fb950;
+  }
+
+  .reward-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .chip {
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 9px;
+    color: #c8dbea;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .action-item:hover .action-desc {
+    background: rgba(88,166,255,0.12);
+  }
+    padding: 3px 6px;
+    background: var(--yellow-dim);
+    border-radius: 3px;
+  }
+
+  /* ── System Health Panel ── */
+  .health-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    margin: 0;
+  }
+
+  .metric-card {
+    background: var(--surface);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .metric-label {
+    font-size: 11px;
+    color: #cccccc;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-family: 'Space Mono', monospace;
+    font-weight: 600;
+  }
+
+  .metric-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffffff;
+  }
+
+  .metric-value.ok    { color: #99ff99; }
+  .metric-value.warn  { color: #ffdd99; }
+  .metric-value.crit  { color: #ff9999; }
+
+  .metric-bar {
+    height: 2px;
+    background: var(--surface3);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+
+  .metric-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+
+  .metric-sub {
+    font-size: 9px;
+    color: var(--dim);
+  }
+
+  .nodes-display {
+    display: flex;
+    gap: 3px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+
+  .node-dot {
+    width: 8px; height: 8px;
+    border-radius: 2px;
+    background: var(--green);
+    transition: background 0.3s;
+  }
+
+  .node-dot.down { background: var(--red); opacity: 0.5; }
+
+  /* ── Reward Panel ── */
+  .reward-breakdown {
+    padding: 12px;
+  }
+
+  .reward-total {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .reward-total-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 42px;
+    font-weight: 700;
+    color: #99ff99;
+    line-height: 1;
+  }
+
+  .reward-total-label {
+    font-size: 12px;
+    color: #ffffff;
+    font-weight: 500;
+  }
+
+  .trajectory-score {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    color: #99ccff;
+    padding: 8px 12px;
+    background: rgba(88,166,255,0.15);
+    border: 1px solid rgba(88,166,255,0.4);
+    border-radius: 4px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+  }
+
+  .reward-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .reward-row-label {
+    font-size: 11px;
+    color: #ffffff;
+    width: 140px;
+    flex-shrink: 0;
+    font-weight: 500;
+  }
+
+  .reward-row-bar {
+    flex: 1;
+    height: 6px;
+    background: var(--surface3);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .reward-row-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .reward-row-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    width: 50px;
+    text-align: right;
+    flex-shrink: 0;
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .reward-history {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .sparkline {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 30px;
+  }
+
+  .spark-bar {
+    flex: 1;
+    min-width: 4px;
+    background: var(--accent2);
+    border-radius: 2px 2px 0 0;
+    transition: height 0.3s;
+    opacity: 0.8;
+  }
+
+  .spark-bar:last-child { background: var(--green); opacity: 1; }
+
+  /* ── Chaos Events Panel ── */
+  .chaos-item {
+    border-bottom: 1px solid var(--border);
+    padding: 9px 12px;
+    animation: chaosIn 0.4s ease;
+  }
+
+  @keyframes chaosIn {
+    from { opacity: 0; background: rgba(248,81,73,0.1); }
+    to   { opacity: 1; background: transparent; }
+  }
+
+  .chaos-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+  }
+
+  .chaos-type {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--orange);
+  }
+
+  .chaos-desc {
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .chaos-impact {
+    font-size: 9px;
+    color: var(--dim);
+    margin-top: 3px;
+    font-style: italic;
+  }
+
+  .chaos-time {
+    font-size: 9px;
+    color: var(--dim);
+    margin-left: auto;
+  }
+
+  /* ── Service Cascade Panel ── */
+  .cascade-container {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .cascade-stage {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+  }
+
+  .cascade-stage-header {
+    font-size: 11px;
+    color: #ffffff;
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .cascade-service-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    margin-bottom: 4px;
+    background: var(--surface3);
+    border-radius: 2px;
+    font-size: 12px;
+    transition: all 0.3s;
+  }
+
+  .cascade-service-row:last-child { margin-bottom: 0; }
+
+  .cascade-service-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .cascade-service-dot.healthy { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .cascade-service-dot.degraded { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+  .cascade-service-dot.failed { background: var(--red); box-shadow: 0 0 10px var(--red); }
+
+  .cascade-service-name {
+    flex: 1;
+    color: #ffffff;
+    font-weight: 600;
+    min-width: 100px;
+    font-size: 12px;
+  }
+
+  .cascade-service-impact {
+    font-size: 10px;
+    color: #ffffff;
+    padding: 2px 6px;
+    background: var(--surface);
+    border-radius: 2px;
+    font-weight: 500;
+  }
+
+  .cascade-flow-line {
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(88,166,255,0.2), transparent);
+    margin: 4px 0;
+    animation: flowPulse 2s infinite;
+  }
+
+  @keyframes flowPulse {
+    0% { opacity: 0.3; }
+    50% { opacity: 0.8; }
+    100% { opacity: 0.3; }
+  }
+
+  /* ── Bottom status bar ── */
+  .statusbar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+    padding: 6px 14px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-size: 12px;
+    color: #ffffff;
+    z-index: 200;
+  }
+
+  .statusbar-item { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+  .statusbar-val { color: #ffffff; font-family: 'Space Mono', monospace; font-weight: 600; }
+
+  /* Alert strip at top of panel */
+  .alert-strip {
+    background: linear-gradient(90deg, var(--red-dim), transparent);
+    border-bottom: 1px solid rgba(248,81,73,0.2);
+    padding: 4px 12px;
+    font-size: 10px;
+    color: var(--red);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    animation: alertBlink 2s infinite;
+  }
+
+  @keyframes alertBlink {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.7; }
+  }
+
+  .risk-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+  }
+
+  .risk-critical { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248,81,73,0.4); }
+  .risk-high     { background: var(--orange-dim); color: var(--orange); border: 1px solid rgba(240,136,62,0.4); }
+  .risk-medium   { background: var(--yellow-dim); color: var(--yellow); border: 1px solid rgba(210,153,34,0.4); }
+  .risk-low      { background: var(--green-dim); color: var(--green); border: 1px solid rgba(63,185,80,0.4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+console.log('✓ React loaded, version:', React.version);
+console.log('✓ ReactDOM loaded');
+
+const API = window.location.hostname === 'localhost' 
+  ? 'http://localhost:7860' 
+  : window.location.origin;
+console.log('✓ API endpoint:', API);
+
+// ─── Utility ────────────────────────────────────────────────────────────────
+const ago = (ts) => {
+  if (!ts) return '';
+  const s = Math.floor(Date.now() / 1000 - ts);
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s/60)}m ago`;
+  return `${Math.floor(s/3600)}h ago`;
+};
+
+const sevColor = (s) => {
+  switch(s?.toLowerCase()) {
+    case 'critical': return 'badge-critical';
+    case 'high': return 'badge-high';
+    case 'medium': return 'badge-medium';
+    default: return 'badge-low';
+  }
+};
+
+const riskClass = (r) => `risk-${r?.toLowerCase() || 'low'}`;
+
+const metricClass = (val, warnAt, critAt) => {
+  if (val >= critAt) return 'crit';
+  if (val >= warnAt) return 'warn';
+  return 'ok';
+};
+
+const barColor = (val, warnAt, critAt, invert = false) => {
+  const effective = invert ? (100 - val) : val;
+  if (effective >= critAt) return '#f85149';
+  if (effective >= warnAt) return '#d29922';
+  return '#3fb950';
+};
+
+// ─── Components ─────────────────────────────────────────────────────────────
+
+function IncidentPanel({ incidents, alerts }) {
+  const isCrit = incidents.some(i => i.severity === 'critical');
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title">
+          <span className="icon">🔥</span> ACTIVE INCIDENTS
+        </span>
+        <span className="panel-meta">{incidents.length} active</span>
+      </div>
+      {isCrit && (
+        <div className="alert-strip">
+          ⚠ CRITICAL INCIDENT ACTIVE — IMMEDIATE ACTION REQUIRED
+        </div>
+      )}
+      <div className="panel-body">
+        {incidents.length === 0 ? (
+          <div className="empty-state">
+            <span className="icon">✅</span>
+            <span>All systems operational</span>
+          </div>
+        ) : incidents.map(inc => (
+          <div key={inc.id} className="incident-item">
+            <div className="incident-head">
+              <div>
+                <span className="incident-id">{inc.id}</span>
+                &nbsp;&nbsp;
+                <span className={`badge ${sevColor(inc.severity)}`}>{inc.severity}</span>
+              </div>
+              <span className="incident-timer">{ago(inc.started_at)}</span>
+            </div>
+            <div className="incident-desc">{inc.description}</div>
+            <div className="incident-services">
+              {inc.affected_services.map(s => (
+                <span key={s} className="svc-tag">{s}</span>
+              ))}
+            </div>
+          </div>
+        ))}
+        {alerts.slice(-5).map(a => (
+          <div key={a.id} style={{background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:4, padding:'10px 12px', marginBottom:8}}>
+            <div style={{display:'flex', alignItems:'center', gap:8, marginBottom:4}}>
+              <span className={`badge ${sevColor(a.severity)}`}>{a.severity}</span>
+              <span style={{fontSize:10, color:'var(--text)', fontWeight:600}}>{a.service}</span>
+              <span style={{fontSize:9, color:'var(--dim)', marginLeft:'auto'}}>{ago(a.timestamp)}</span>
+            </div>
+            <div style={{fontSize:11, color:'var(--text)', lineHeight:1.4}}>{a.message}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AgentDecisionPanel({ actions }) {
+  const bottomRef = useRef(null);
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [actions.length]);
+
+  const actionColor = (type) => {
+    const colors = {
+      isolate_system: '#f85149',
+      restart_service: '#f0883e',
+      scale_system: '#58a6ff',
+      debug_issue: '#bc8cff',
+      notify_user: '#3fb950',
+      ignore: '#484f58',
+    };
+    return colors[type] || '#8b949e';
+  };
+
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title">
+          <span className="icon">🤖</span> AGENT DECISIONS
+        </span>
+        <span className="panel-meta">{actions.length} steps</span>
+      </div>
+      <div className="panel-body">
+        {actions.length === 0 ? (
+          <div className="empty-state">
+            <span className="icon">⏳</span>
+            <span>Waiting for agent actions…</span>
+          </div>
+        ) : actions.map((a, i) => (
+          <div key={i} className="action-item">
+            <div className="action-timeline">
+              <span className="timeline-dot" />
+              <span className="timeline-line" />
+            </div>
+            <div className="action-body">
+              <div className="action-head">
+                <span className="action-type" style={{color: actionColor(a.action?.type), borderColor: actionColor(a.action?.type), background: `${actionColor(a.action?.type)}20`}}>
+                  {(a.action?.type || 'unknown').toUpperCase().replace(/_/g, ' ')}
+                </span>
+                <span className="action-target">{a.action?.target}</span>
+                <span className={`badge ${a.action?.priority >= 4 ? 'badge-critical' : a.action?.priority >= 3 ? 'badge-high' : 'badge-medium'}`}>P{a.action?.priority}</span>
+              </div>
+              <div className="action-desc">
+                {a.action?.reasoning?.length > 0 ? a.action.reasoning : 'No reasoning provided.'}
+              </div>
+              <div className="action-footer">
+                <div className="reward-block">
+                  <span className="reward-label">REWARD</span>
+                  <span className="reward-val">{(a.reward || 0).toFixed(4)}</span>
+                </div>
+                {a.reward_breakdown && (
+                  <div className="reward-chips">
+                    <span className="chip">inc { (a.reward_breakdown.incident_resolution||0).toFixed(2) }</span>
+                    <span className="chip">pri { (a.reward_breakdown.prioritization_accuracy||0).toFixed(2) }</span>
+                    <span className="chip">stab { (a.reward_breakdown.system_stability||0).toFixed(2) }</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+        <div ref={bottomRef} />
+      </div>
+    </div>
+  );
+}
+
+function SystemHealthPanel({ health, riskLevel }) {
+  if (!health) return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">📊</span> SYSTEM HEALTH</span>
+      </div>
+      <div className="empty-state" style={{height:'100%'}}>
+        <span className="icon">📡</span>
+        <span>No data yet — press RESET</span>
+      </div>
+    </div>
+  );
+
+  const { cpu_usage=0, memory_usage=0, latency_ms=0, uptime_pct=100, error_rate=0, active_nodes=0, total_nodes=1 } = health;
+  const nodes = Array.from({length: total_nodes}, (_, i) => i < active_nodes);
+
+  const MetricGauge = ({ label, value, max, unit, thresholds }) => {
+    const pct = (value / max) * 100;
+    const getColor = () => {
+      if (pct >= thresholds[1]) return '#ff6b6b';
+      if (pct >= thresholds[0]) return '#d29922';
+      return '#3fb950';
+    };
+    const color = getColor();
+    const circumference = 2 * Math.PI * 18;
+    const strokeDashoffset = circumference - (pct / 100) * circumference;
+
+    return (
+      <div style={{display:'flex', flexDirection:'column', alignItems:'center', gap:6, padding:'10px', background:'var(--surface2)', borderRadius:4, border:'1px solid var(--border)'}}>  
+        <div style={{position:'relative', width:60, height:60, display:'flex', alignItems:'center', justifyContent:'center'}}>
+          <svg width="60" height="60" style={{transform:'rotate(-90deg)'}}>  
+            <circle cx="30" cy="30" r="18" fill="none" stroke="var(--surface3)" strokeWidth="2" opacity="0.5" />
+            <circle
+              cx="30" cy="30" r="18" fill="none" stroke={color}
+              strokeWidth="2.5" strokeDasharray={circumference} strokeDashoffset={strokeDashoffset}
+              strokeLinecap="round" style={{transition:'stroke-dashoffset 0.4s ease', filter:'drop-shadow(0 0 4px ' + color + '80)'}}
+            />
+          </svg>
+          <div style={{position:'absolute', textAlign:'center', display:'flex', flexDirection:'column', alignItems:'center', gap:1}}>
+            <div style={{fontSize:14, fontWeight:700, color}}>{value.toFixed(0)}{unit}</div>
+            <div style={{fontSize:8, color:'var(--dim)'}}>/{max}{unit}</div>
+          </div>
+        </div>
+        <div style={{fontSize:9, color:'var(--dim)', fontWeight:600, letterSpacing:0.5}}>{label}</div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">📊</span> SYSTEM HEALTH</span>
+        <span className={`risk-badge ${riskClass(riskLevel)}`}>{(riskLevel||'unknown').toUpperCase()}</span>
+      </div>
+      <div className="panel-body" style={{padding:'12px'}}>
+        {/* Gauges Grid */}
+        <div style={{display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:8, marginBottom:12}}>
+          <MetricGauge label="CPU" value={cpu_usage} max={100} unit="%" thresholds={[70, 90]} />
+          <MetricGauge label="MEMORY" value={memory_usage} max={100} unit="%" thresholds={[75, 90]} />
+          <MetricGauge label="ERROR RATE" value={error_rate} max={100} unit="%" thresholds={[15, 40]} />
+        </div>
+
+        {/* Additional Metrics */}
+        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8}}>
+          {/* Latency */}
+          <div style={{background:'var(--surface2)', padding:'8px', borderRadius:4, border:'1px solid var(--border)'}}>  
+            <div style={{fontSize:9, color:'var(--dim)', marginBottom:4, fontWeight:600}}>LATENCY</div>
+            <div style={{
+              fontSize:16, fontWeight:700,
+              color: latency_ms > 5000 ? '#ff6b6b' : latency_ms > 1000 ? '#d29922' : '#3fb950'
+            }}>
+              {latency_ms >= 1000 ? `${(latency_ms/1000).toFixed(1)}s` : `${latency_ms.toFixed(0)}ms`}
+            </div>
+            <div style={{height:4, background:'var(--surface3)', borderRadius:2, marginTop:6, overflow:'hidden'}}>
+              <div style={{
+                height:'100%', width:`${Math.min(100, latency_ms/5000*100)}%`,
+                background: latency_ms > 5000 ? '#ff6b6b' : latency_ms > 1000 ? '#d29922' : '#3fb950',
+                borderRadius:2, transition:'width 0.3s'
+              }} />
+            </div>
+          </div>
+
+          {/* Uptime */}
+          <div style={{background:'var(--surface2)', padding:'8px', borderRadius:4, border:'1px solid var(--border)'}}>
+            <div style={{fontSize:9, color:'var(--dim)', marginBottom:4, fontWeight:600}}>UPTIME</div>
+            <div style={{
+              fontSize:16, fontWeight:700,
+              color: uptime_pct > 99 ? '#3fb950' : uptime_pct > 90 ? '#d29922' : '#ff6b6b'
+            }}>
+              {uptime_pct.toFixed(1)}%
+            </div>
+            <div style={{height:4, background:'var(--surface3)', borderRadius:2, marginTop:6, overflow:'hidden'}}>
+              <div style={{
+                height:'100%', width:`${uptime_pct}%`,
+                background: uptime_pct > 99 ? '#3fb950' : uptime_pct > 90 ? '#d29922' : '#ff6b6b',
+                borderRadius:2, transition:'width 0.3s'
+              }} />
+            </div>
+          </div>
+        </div>
+
+        {/* Nodes Status */}
+        <div style={{marginTop:12, padding:8, background:'var(--surface2)', borderRadius:4, border:'1px solid var(--border)'}}>  
+          <div style={{fontSize:9, color:'var(--dim)', marginBottom:6, fontWeight:600}}>NODE STATUS ({active_nodes}/{total_nodes} active)</div>
+          <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>
+            {nodes.map((up, i) => (
+              <div key={i} style={{
+                width:32, height:32, borderRadius:4,
+                background: up ? 'rgba(63,185,80,0.2)' : 'rgba(248,81,73,0.2)',
+                border: `2px solid ${up ? '#3fb950' : '#ff6b6b'}`,
+                display:'flex', alignItems:'center', justifyContent:'center',
+                fontSize:10, fontWeight:700, color: up ? '#3fb950' : '#ff6b6b'
+              }} title={`Node ${i+1}: ${up?'UP':'DOWN'}`}>
+                {i+1}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RewardPanel({ rewardBreakdown, rewardLog, trajectoryScore, stepCount }) {
+  if (!rewardBreakdown) return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">🎯</span> REWARD BREAKDOWN</span>
+      </div>
+      <div className="empty-state" style={{height:'100%'}}>
+        <span className="icon">💤</span>
+        <span>No reward data yet</span>
+      </div>
+    </div>
+  );
+
+  const metrics = [
+    // Positive components
+    { label: 'incident_resolution', val: rewardBreakdown.incident_resolution||0, color: '#3fb950', weight: '22%', type: 'positive' },
+    { label: 'prioritization_acc', val: rewardBreakdown.prioritization_accuracy||0, color: '#58a6ff', weight: '15%', type: 'positive' },
+    { label: 'system_stability', val: rewardBreakdown.system_stability||0, color: '#bc8cff', weight: '12%', type: 'positive' },
+    { label: 'speed_bonus', val: rewardBreakdown.speed_bonus||0, color: '#f0883e', weight: '8%', type: 'positive' },
+    { label: 'customer_satisfact', val: rewardBreakdown.customer_satisfaction||0, color: '#39d353', weight: '8%', type: 'positive' },
+    { label: 'causality_bonus', val: rewardBreakdown.causality_bonus||0, color: '#79c0ff', weight: '10%', type: 'positive' },
+    { label: 'sla_achievement', val: rewardBreakdown.sla_achievement||0, color: '#d29922', weight: '8%', type: 'positive' },
+    { label: 'team_coordination', val: rewardBreakdown.team_coordination||0, color: '#a371f7', weight: '5%', type: 'positive' },
+    { label: 'escalation_approx', val: rewardBreakdown.escalation_appropriateness||0, color: '#ffa657', weight: '4%', type: 'positive' },
+    { label: 'compliance_reduction', val: rewardBreakdown.compliance_risk_reduction||0, color: '#79c0ff', weight: '3%', type: 'positive' },
+    { label: 'cost_efficiency', val: rewardBreakdown.cost_efficiency||0, color: '#56d364', weight: '5%', type: 'positive' },
+    { label: 'customer_impact_mit', val: rewardBreakdown.customer_impact_mitigation||0, color: '#85e89d', weight: '4%', type: 'positive' },
+    // Negative components
+    { label: 'confidence_penalty', val: -(rewardBreakdown.confidence_penalty||0), color: '#f85149', weight: '-6%', type: 'negative' },
+    { label: 'business_penalty', val: -(rewardBreakdown.business_penalty||0), color: '#d29922', weight: '-6%', type: 'negative' },
+    { label: 'collapse_penalty', val: -(rewardBreakdown.collapse_penalty||0), color: '#ff7b72', weight: '-5%', type: 'negative' },
+    { label: 'cost_penalty', val: -(rewardBreakdown.cost_penalty||0), color: '#ffa657', weight: '-4%', type: 'negative' },
+    { label: 'security_penalty', val: -(rewardBreakdown.security_penalty||0), color: '#ff6b6b', weight: '-8%', type: 'negative' },
+  ];
+
+  const maxLog = Math.max(...(rewardLog.length ? rewardLog : [1]));
+  const positiveMetrics = metrics.filter(m => m.type === 'positive');
+  const negativeMetrics = metrics.filter(m => m.type === 'negative');
+  const totalPositive = positiveMetrics.reduce((sum, m) => sum + m.val, 0);
+  const totalNegative = Math.abs(negativeMetrics.reduce((sum, m) => sum + m.val, 0));
+
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">🎯</span> REWARD BREAKDOWN</span>
+        <span className="panel-meta">Total: {(rewardBreakdown.total||0).toFixed(4)} | Trajectory: {(trajectoryScore||0).toFixed(4)}</span>
+      </div>
+      <div className="panel-body" style={{overflowY:'auto', fontSize:12, color:'#f8fbff'}}>
+        {/* Summary */}
+        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, marginBottom:12}}>
+          <div style={{background:'var(--surface2)', padding:'8px 10px', borderRadius:3, border:'2px solid var(--green-dim)'}}>
+            <div style={{color:'#e8f4ff', fontSize:10, marginBottom:4}}>TOTAL REWARD</div>
+            <div style={{fontSize:18, fontWeight:700, color: (rewardBreakdown.total||0) > 0.6 ? 'var(--green)' : (rewardBreakdown.total||0) > 0.3 ? 'var(--yellow)' : 'var(--red)'}}>
+              {(rewardBreakdown.total||0).toFixed(4)}
+            </div>
+          </div>
+          <div style={{background:'var(--surface2)', padding:'8px 10px', borderRadius:3, border:'2px solid var(--accent-dim)'}}>
+            <div style={{color:'var(--dim)', fontSize:9, marginBottom:3}}>TRAJECTORY</div>
+            <div style={{fontSize:16, fontWeight:700, color: trajectoryScore > 0.7 ? 'var(--green)' : trajectoryScore > 0.4 ? 'var(--yellow)' : 'var(--red)'}}>
+              {(trajectoryScore||0).toFixed(4)}
+            </div>
+          </div>
+        </div>
+
+        {/* Positive Stacked Bar */}
+        <div style={{marginBottom:14}}>
+          <div style={{fontSize:12, fontWeight:700, color:'#f8fbff', marginBottom:6, display:'flex', alignItems:'center', gap:6}}>
+            <span>✓ POSITIVE ({totalPositive.toFixed(3)})</span>
+          </div>
+          <div style={{display:'flex', height:32, background:'var(--surface2)', borderRadius:3, border:'1px solid var(--border)', overflow:'hidden', gap:1, padding:2}}>
+            {positiveMetrics.map(m => {
+              const pct = (m.val / (totalPositive || 1)) * 100;
+              return (
+                <div
+                  key={m.label}
+                  title={`${m.label}: ${m.val.toFixed(3)}`}
+                  style={{
+                    flex: Math.max(1, pct),
+                    background: m.color,
+                    borderRadius:2,
+                    opacity:0.9,
+                    minWidth: pct > 8 ? 'auto' : 0,
+                    transition:'all 0.3s ease'
+                  }}
+                />
+              );
+            })}
+          </div>
+          <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(120px, 1fr))', gap:4, marginTop:6, fontSize:10}}>
+            {positiveMetrics.map(m => (
+              <div key={m.label} style={{display:'flex', alignItems:'center', gap:4}}>
+                <div style={{width:12, height:12, background: m.color, borderRadius:2}} />
+                <span style={{color:'#f8fbff', fontWeight:600}}>{m.label.substring(0, 14)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Negative Stacked Bar */}
+        <div style={{marginBottom:12}}>
+          <div style={{fontSize:12, fontWeight:700, color:'#f8fbff', marginBottom:6, display:'flex', alignItems:'center', gap:6}}>
+            <span>✕ PENALTIES ({totalNegative.toFixed(3)})</span>
+          </div>
+          <div style={{display:'flex', height:32, background:'var(--surface2)', borderRadius:3, border:'1px solid var(--border)', overflow:'hidden', gap:1, padding:2}}>
+            {negativeMetrics.map(m => {
+              const pct = (Math.abs(m.val) / (totalNegative || 1)) * 100;
+              return (
+                <div
+                  key={m.label}
+                  title={`${m.label}: ${Math.abs(m.val).toFixed(3)}`}
+                  style={{
+                    flex: Math.max(1, pct),
+                    background: m.color,
+                    borderRadius:2,
+                    opacity:0.9,
+                    minWidth: pct > 8 ? 'auto' : 0,
+                    transition:'all 0.3s ease'
+                  }}
+                />
+              );
+            })}
+          </div>
+          <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(120px, 1fr))', gap:4, marginTop:6, fontSize:10}}>
+            {negativeMetrics.map(m => (
+              <div key={m.label} style={{display:'flex', alignItems:'center', gap:4}}>
+                <div style={{width:12, height:12, background: m.color, borderRadius:2}} />
+                <span style={{color:'#f8fbff', fontWeight:600}}>{m.label.substring(0, 14)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Component Details Table */}
+        <div style={{marginTop:10, paddingTop:10, borderTop:'1px solid var(--border)'}}>
+          <div style={{fontSize:11, fontWeight:700, color:'#ffffff', marginBottom:6}}>COMPONENT VALUES</div>
+          <div style={{display:'grid', gridTemplateColumns:'auto 1fr auto auto', gap:6, fontSize:10, lineHeight:1.8}}>
+            {metrics.map(m => (
+              <React.Fragment key={m.label}>
+                <div style={{color: m.color}}>●</div>
+                <div style={{color:'#f8fbff', textOverflow:'ellipsis', overflow:'hidden'}}>{m.label}</div>
+                <div style={{color: m.color, fontWeight:600, minWidth:45, textAlign:'right'}}>{m.val.toFixed(3)}</div>
+                <div style={{color:'#f8fbff', minWidth:30, textAlign:'right'}}>{m.weight}</div>
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+
+        {/* History */}
+        {rewardLog.length > 0 && (
+          <div style={{marginTop:10, paddingTop:10, borderTop:'1px solid var(--border)'}}>
+            <div style={{fontSize:10, fontWeight:600, color:'var(--yellow)', marginBottom:6}}>REWARD HISTORY</div>
+            <div style={{display:'flex', alignItems:'flex-end', height:50, gap:1, background:'var(--surface2)', padding:6, borderRadius:3, border:'1px solid var(--border)'}}>
+              {rewardLog.map((r, i) => (
+                <div
+                  key={i}
+                  style={{
+                    flex:1,
+                    height: `${Math.max(5, (r/maxLog)*100)}%`,
+                    background: r > 0.6 ? 'var(--green)' : r > 0.3 ? 'var(--yellow)' : 'var(--red)',
+                    borderRadius:'2px',
+                    opacity:0.85,
+                    minHeight:1
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TeamPanel({ teams }) {
+  if (!teams || teams.length === 0) {
+    return (
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title"><span className="icon">👥</span> RESPONSE TEAMS</span>
+        </div>
+        <div className="empty-state">
+          <span className="icon">🛠️</span>
+          <span>No response teams assigned</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">👥</span> RESPONSE TEAMS</span>
+        <span className="panel-meta">{teams.length} teams</span>
+      </div>
+      <div className="panel-body" style={{padding:'10px'}}>
+        {teams.map(team => (
+          <div key={team.name} style={{marginBottom:10, padding:'10px', background:'var(--surface2)', borderRadius:5, border:'1px solid var(--border)'}}>
+            <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6}}>
+              <span style={{fontWeight:700}}>{team.name}</span>
+              <span style={{color: team.available ? 'var(--green)' : 'var(--yellow)', fontSize:10}}>
+                {team.available ? 'Available' : 'Cooling down'}
+              </span>
+            </div>
+            <div style={{display:'grid', gridTemplateColumns:'repeat(2, minmax(0, 1fr))', gap:6, fontSize:10}}>
+              <span>Specialty: {team.specialty}</span>
+              <span>Response: {team.response_time_minutes}m</span>
+              <span>Expertise: {(team.expertise_match||0).toFixed(2)}</span>
+              <span>Fatigue: {(team.fatigue_level||0).toFixed(2)}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ReviewPanel({ reviews }) {
+  if (!reviews || reviews.length === 0) {
+    return (
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title"><span className="icon">📝</span> POST-INCIDENT REVIEW</span>
+        </div>
+        <div className="empty-state">
+          <span className="icon">🛡️</span>
+          <span>Reviews will appear after incident resolution</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">📝</span> POST-INCIDENT REVIEW</span>
+        <span className="panel-meta">{reviews.length} reviews</span>
+      </div>
+      <div className="panel-body" style={{padding:'10px'}}>
+        {reviews.slice(-2).reverse().map(review => (
+          <div key={review.id} style={{marginBottom:12, padding:'10px', background:'var(--surface2)', borderRadius:5, border:'1px solid var(--border)'}}>
+            <div style={{marginBottom:6, fontSize:11, fontWeight:700}}>{review.summary}</div>
+            <div style={{fontSize:9, color:'var(--muted)', marginBottom:8}}>
+              Incident: {review.incident_id} · {new Date(review.created_at * 1000).toLocaleTimeString()}
+            </div>
+            <div style={{fontSize:9, lineHeight:1.5}}>
+              <div><strong>Lessons:</strong> {review.lessons_learned.join(' ')}</div>
+              <div style={{marginTop:6}}><strong>Recommendations:</strong> {review.recommendations.join(' ')}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EnterpriseMetricsPanel({ state }) {
+  const metrics = state?.observation?.enterprise_metrics || {};
+  const incidents = state?.observation?.active_incidents || [];
+  
+  if (!metrics || Object.keys(metrics).length === 0) {
+    return (
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title"><span className="icon">🏢</span> ENTERPRISE</span>
+        </div>
+        <div className="empty-state">
+          <span className="icon">📊</span>
+          <span>No enterprise data</span>
+        </div>
+      </div>
+    );
+  }
+
+  const slaColor = metrics.sla_uptime_actual >= metrics.sla_uptime_target ? 'var(--green)' : 'var(--red)';
+  const complianceColor = metrics.compliance_risk_score < 0.5 ? 'var(--green)' : metrics.compliance_risk_score < 0.8 ? 'var(--yellow)' : 'var(--red)';
+  
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">🏢</span> ENTERPRISE METRICS</span>
+        <span className="panel-meta" style={{color: complianceColor}}>Risk: {(metrics.compliance_risk_score||0).toFixed(2)}</span>
+      </div>
+      <div className="panel-body">
+        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:6, fontSize:10}}>
+          {/* SLA Tracking */}
+          <div style={{background:'var(--surface2)', padding:'6px 8px', borderRadius:2, border:'1px solid var(--border)'}}>
+            <div style={{color:'var(--muted)', fontSize:8, marginBottom:2, letterSpacing:0.5}}>SLA UPTIME</div>
+            <div style={{display:'flex', justifyContent:'space-between', alignItems:'baseline'}}>
+              <span style={{color: slaColor, fontWeight:700}}>{(metrics.sla_uptime_actual||0).toFixed(2)}%</span>
+              <span style={{color:'var(--dim)', fontSize:8}}>Target: {(metrics.sla_uptime_target||99.9).toFixed(2)}%</span>
+            </div>
+          </div>
+          
+          {/* MTTR */}
+          <div style={{background:'var(--surface2)', padding:'6px 8px', borderRadius:2, border:'1px solid var(--border)'}}>
+            <div style={{color:'var(--muted)', fontSize:8, marginBottom:2, letterSpacing:0.5}}>MTTR</div>
+            <div style={{display:'flex', justifyContent:'space-between', alignItems:'baseline'}}>
+              <span style={{color:'var(--accent)', fontWeight:700}}>{(metrics.mttr_actual||0).toFixed(1)}m</span>
+              <span style={{color:'var(--dim)', fontSize:8}}>Target: {(metrics.mttr_target||15).toFixed(0)}m</span>
+            </div>
+          </div>
+          
+          {/* Compliance */}
+          <div style={{background:'var(--surface2)', padding:'6px 8px', borderRadius:2, border:'1px solid var(--border)'}}>
+            <div style={{color:'var(--muted)', fontSize:8, marginBottom:2, letterSpacing:0.5}}>COMPLIANCE</div>
+            <div style={{display:'flex', justifyContent:'space-between', alignItems:'baseline'}}>
+              <span style={{color: complianceColor, fontWeight:700}}>{(metrics.compliance_risk_score||0).toFixed(2)}</span>
+              <span style={{color:'var(--dim)', fontSize:8}}>Violations: {metrics.compliance_violations||0}</span>
+            </div>
+          </div>
+          
+          {/* Cost Impact */}
+          <div style={{background:'var(--surface2)', padding:'6px 8px', borderRadius:2, border:'1px solid var(--border)'}}>
+            <div style={{color:'var(--muted)', fontSize:8, marginBottom:2, letterSpacing:0.5}}>INCIDENT COST</div>
+            <div style={{display:'flex', justifyContent:'space-between', alignItems:'baseline'}}>
+              <span style={{color:'var(--red)', fontWeight:700}}>${(metrics.total_cost_of_incident||0).toFixed(0)}</span>
+              <span style={{color:'var(--dim)', fontSize:8}}>+${(metrics.incident_response_cost||0).toFixed(0)}</span>
+            </div>
+          </div>
+        </div>
+        
+        {/* Customer Impact */}
+        <div style={{marginTop:8, paddingTop:8, borderTop:'1px solid var(--border)', fontSize:10}}>
+          <div style={{color:'var(--dim)', marginBottom:4, letterSpacing:0.5}}>CUSTOMER IMPACT</div>
+          <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+            <span style={{color:'var(--text)'}}>Affected: {metrics.estimated_customers_affected||0}</span>
+            <span style={{color:'var(--accent)', fontWeight:700, padding:'2px 6px', background:'var(--surface3)', borderRadius:2, fontSize:9}}>
+              {metrics.customer_impact_tier||'low'}
+            </span>
+          </div>
+        </div>
+        
+        {/* Regulatory Exposure */}
+        {metrics.regulatory_exposure && (
+          <div style={{marginTop:6, fontSize:8, color:'var(--muted)', lineHeight:1.4}}>
+            <div style={{color:'var(--yellow)', marginBottom:2}}>Regulatory Exposure:</div>
+            {metrics.regulatory_exposure}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ArchitectureDiagramPanel({ incidents }) {
+  const affectedServices = new Set();
+  incidents.forEach(inc => {
+    if (inc.affected_services) {
+      inc.affected_services.forEach(svc => affectedServices.add(svc));
+    }
+  });
+
+  const getServiceColor = (svc) => affectedServices.has(svc) ? '#ff6b6b' : '#3fb950';
+
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">🏗️</span> SYSTEM ARCHITECTURE</span>
+      </div>
+      <div className="panel-body" style={{padding:'16px', display:'flex', justifyContent:'center', alignItems:'center'}}>
+        <svg width="100%" height="250" viewBox="0 0 300 250" style={{background:'var(--surface2)', borderRadius:'4px'}}>
+          {/* Layer Labels */}
+          <text x="8" y="20" fontSize="11" fill="#ffffff" fontWeight="600">CLIENTS</text>
+          <text x="8" y="85" fontSize="11" fill="#ffffff" fontWeight="600">API LAYER</text>
+          <text x="8" y="150" fontSize="11" fill="#ffffff" fontWeight="600">SERVICES</text>
+          <text x="8" y="220" fontSize="11" fill="#ffffff" fontWeight="600">DATA</text>
+
+          {/* Layer 1: Clients */}
+          <rect x="45" y="8" width="240" height="35" fill="none" stroke="#58a6ff" strokeWidth="1" strokeDasharray="3,3" opacity="0.3" rx="2" />
+          <circle cx="80" cy="26" r="8" fill="#99ccff" strokeWidth="1" stroke="#ffffff" />
+          <circle cx="120" cy="26" r="8" fill="#99ccff" strokeWidth="1" stroke="#ffffff" />
+          <circle cx="160" cy="26" r="8" fill="#99ccff" strokeWidth="1" stroke="#ffffff" />
+          <text x="200" y="31" fontSize="9" fill="#cccccc">Users/Clients</text>
+
+          {/* Lines to API Layer */}
+          <line x1="80" y1="36" x2="100" y2="73" stroke="#58a6ff" strokeWidth="1" opacity="0.4" />
+          <line x1="120" y1="36" x2="130" y2="73" stroke="#58a6ff" strokeWidth="1" opacity="0.4" />
+          <line x1="160" y1="36" x2="160" y2="73" stroke="#58a6ff" strokeWidth="1" opacity="0.4" />
+
+          {/* Layer 2: API Gateway */}
+          <rect x="60" y="73" width="180" height="35" fill="none" stroke="#79c0ff" strokeWidth="2" rx="3" />
+          <circle cx="130" cy="91" r="10" fill={getServiceColor('API Gateway')} strokeWidth="2" stroke="#ffffff" />
+          <text x="155" y="95" fontSize="10" fill="#ffffff" fontWeight="600">API Gateway</text>
+
+          {/* Lines to Services */}
+          <line x1="110" y1="108" x2="90" y2="138" stroke="#79c0ff" strokeWidth="1" opacity="0.4" />
+          <line x1="130" y1="108" x2="130" y2="138" stroke="#79c0ff" strokeWidth="1" opacity="0.4" />
+          <line x1="150" y1="108" x2="170" y2="138" stroke="#79c0ff" strokeWidth="1" opacity="0.4" />
+
+          {/* Layer 3: Services */}
+          <rect x="50" y="138" width="220" height="35" fill="none" stroke="#a371f7" strokeWidth="1" strokeDasharray="3,3" opacity="0.3" rx="2" />
+          <circle cx="75" cy="156" r="9" fill={getServiceColor('Database')} strokeWidth="1" stroke="#ffffff" />
+          <circle cx="130" cy="156" r="9" fill={getServiceColor('Cache')} strokeWidth="1" stroke="#ffffff" />
+          <circle cx="185" cy="156" r="9" fill={getServiceColor('Message Queue')} strokeWidth="1" stroke="#ffffff" />
+          <text x="95" y="161" fontSize="9" fill="#cccccc">DB</text>
+          <text x="120" y="161" fontSize="9" fill="#cccccc">Cache</text>
+          <text x="170" y="161" fontSize="9" fill="#cccccc">Queue</text>
+
+          {/* Lines to Data */}
+          <line x1="75" y1="165" x2="75" y2="193" stroke="#a371f7" strokeWidth="1" opacity="0.4" />
+          <line x1="130" y1="165" x2="130" y2="193" stroke="#a371f7" strokeWidth="1" opacity="0.4" />
+          <line x1="185" y1="165" x2="185" y2="193" stroke="#a371f7" strokeWidth="1" opacity="0.4" />
+
+          {/* Layer 4: Data Storage */}
+          <rect x="50" y="193" width="220" height="35" fill="none" stroke="#56d364" strokeWidth="1" strokeDasharray="3,3" opacity="0.3" rx="2" />
+          <circle cx="100" cy="211" r="8" fill="#99ff99" strokeWidth="1" stroke="#ffffff" />
+          <circle cx="150" cy="211" r="8" fill="#99ff99" strokeWidth="1" stroke="#ffffff" />
+          <circle cx="200" cy="211" r="8" fill="#99ff99" strokeWidth="1" stroke="#ffffff" />
+          <text x="92" y="216" fontSize="8" fill="#000000">DB1</text>
+          <text x="142" y="216" fontSize="8" fill="#000000">DB2</text>
+          <text x="192" y="216" fontSize="8" fill="#000000">DB3</text>
+        </svg>
+        <div style={{position:'absolute', bottom:'8px', right:'8px', fontSize:'10px', color:'#cccccc'}}>
+          🟢 Healthy | 🔴 Affected
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ServiceCascadePanel({ incidents, health }) {
+  // Build service topology with cascade data
+  const getServiceStatus = (serviceName) => {
+    const affectedByIncidents = incidents.some(inc => 
+      inc.affected_services && inc.affected_services.includes(serviceName)
+    );
+    const criticalIncidents = incidents.filter(inc =>
+      inc.affected_services && inc.affected_services.includes(serviceName) && inc.severity === 'CRITICAL'
+    ).length;
+    
+    if (criticalIncidents > 0) return { status: 'failed', color: 'var(--red)', label: 'FAILED' };
+    if (affectedByIncidents) return { status: 'degraded', color: 'var(--yellow)', label: 'DEGRADED' };
+    return { status: 'healthy', color: 'var(--green)', label: 'HEALTHY' };
+  };
+
+  // Common service topology for enterprise systems
+  const services = ['API Gateway', 'Database', 'Cache', 'Message Queue', 'Auth Service'];
+  const stages = [
+    {
+      name: 'ENTRY POINT',
+      services: ['API Gateway']
+    },
+    {
+      name: 'PROCESSING',
+      services: ['Message Queue']
+    },
+    {
+      name: 'DATA LAYER',
+      services: ['Database', 'Cache']
+    },
+    {
+      name: 'SECURITY',
+      services: ['Auth Service']
+    }
+  ];
+
+  const incidentCount = incidents.length;
+  const failedServices = services.filter(s => getServiceStatus(s).status === 'failed').length;
+  const maxImpact = incidents.length > 0 ? Math.max(...incidents.map(i => (i.affected_services || []).length)) : 0;
+
+  if (!incidents || incidents.length === 0) {
+    return (
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title"><span className="icon">🌊</span> CASCADE TOPOLOGY</span>
+          <span className="panel-meta">0 incidents</span>
+        </div>
+        <div className="panel-body" style={{display:'flex', alignItems:'center', justifyContent:'center'}}>
+          <div className="empty-state">
+            <span className="icon">✓</span>
+            <span>All systems nominal</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">🌊</span> CASCADE TOPOLOGY</span>
+        <span className="panel-meta">{incidentCount} active incidents</span>
+      </div>
+      <div className="panel-body" style={{overflowY:'auto', padding:'12px'}}>
+        {/* Status Cards */}
+        <div style={{display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:8, marginBottom:12}}>
+          <div style={{background:'rgba(255,107,107,0.1)', padding:'8px 10px', borderRadius:4, border:'1px solid rgba(255,107,107,0.3)', textAlign:'center'}}>
+            <div style={{fontSize:8, color:'var(--dim)', marginBottom:2, fontWeight:600}}>IMPACT LEVEL</div>
+            <div style={{fontSize:14, fontWeight:700, color:'#ff6b6b'}}>~{(maxImpact * 100).toFixed(0)}%</div>
+          </div>
+          <div style={{background:'rgba(210,153,34,0.1)', padding:'8px 10px', borderRadius:4, border:'1px solid rgba(210,153,34,0.3)', textAlign:'center'}}>
+            <div style={{fontSize:8, color:'var(--dim)', marginBottom:2, fontWeight:600}}>AFFECTED SVC</div>
+            <div style={{fontSize:14, fontWeight:700, color:'#d29922'}}>{failedServices}/{services.length}</div>
+          </div>
+          <div style={{background:'rgba(88,166,255,0.1)', padding:'8px 10px', borderRadius:4, border:'1px solid rgba(88,166,255,0.3)', textAlign:'center'}}>
+            <div style={{fontSize:8, color:'var(--dim)', marginBottom:2, fontWeight:600}}>CASCADE DEPTH</div>
+            <div style={{fontSize:14, fontWeight:700, color:'#58a6ff'}}>{Math.min(incidents.length, 5)}</div>
+          </div>
+        </div>
+
+        {/* Service Grid */}
+        <div style={{marginBottom:12}}>
+          <div style={{fontSize:10, fontWeight:600, color:'var(--accent)', marginBottom:6, paddingBottom:6, borderBottom:'1px solid var(--border)'}}>SERVICE TOPOLOGY</div>
+          {stages.map((stage, stageIdx) => (
+            <div key={stageIdx} style={{marginBottom:10}}>
+              <div style={{
+                fontSize:9, fontWeight:700, padding:'6px 8px', background:'var(--surface2)', 
+                borderRadius:3, marginBottom:6, color:'var(--dim)', borderLeft:'3px solid var(--accent)'
+              }}>
+                {stage.name}
+              </div>
+              <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(140px, 1fr))', gap:6}}>
+                {stage.services.map((svc, idx) => {
+                  const svcStatus = getServiceStatus(svc);
+                  const affectingIncidents = incidents.filter(inc =>
+                    inc.affected_services && inc.affected_services.includes(svc)
+                  );
+                  const statusColor = svcStatus.status === 'healthy' ? '#3fb950' : svcStatus.status === 'degraded' ? '#d29922' : '#ff6b6b';
+                  const bgColor = svcStatus.status === 'healthy' ? 'rgba(63,185,80,0.1)' : svcStatus.status === 'degraded' ? 'rgba(210,153,34,0.1)' : 'rgba(255,107,107,0.1)';
+                  
+                  return (
+                    <div key={idx} style={{
+                      background: bgColor,
+                      border: `2px solid ${statusColor}`,
+                      borderRadius:4, padding:8, position:'relative'
+                    }}>
+                      <div style={{display:'flex', alignItems:'center', gap:6, marginBottom:4}}>
+                        <div style={{
+                          width:8, height:8, borderRadius:'50%', background:statusColor,
+                          boxShadow:`0 0 6px ${statusColor}40`
+                        }} />
+                        <div style={{fontSize:10, fontWeight:700, color:'var(--text)', flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>
+                          {svc}
+                        </div>
+                      </div>
+                      {affectingIncidents.length > 0 && (
+                        <div style={{
+                          fontSize:8, color:'#ff6b6b', fontWeight:600,
+                          padding:'3px 5px', background:'rgba(255,107,107,0.2)', borderRadius:2
+                        }}>
+                          {affectingIncidents.length} alert{affectingIncidents.length !== 1 ? 's' : ''}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Insight */}
+        <div style={{
+          padding:10, background:'var(--surface2)', borderRadius:4, 
+          border:'1px solid var(--border)', borderLeft:'4px solid var(--accent)'
+        }}>
+          <div style={{fontSize:9, fontWeight:700, color:'var(--accent)', marginBottom:4}}>💡 STATUS</div>
+          <div style={{fontSize:10, color:'var(--text)', lineHeight:1.5}}>
+            {failedServices > 2 
+              ? '🔴 CRITICAL: Multiple services down. Cascading effects detected.' 
+              : failedServices > 0 
+              ? '🟡 WARNING: Service degradation. Mitigation in progress.' 
+              : '🟢 HEALTHY: All services operational.'}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ChaosEventsPanel({ chaosHistory }) {
+  console.log('ChaosEventsPanel - chaosHistory:', chaosHistory, 'length:', chaosHistory?.length);
+  const bottomRef = useRef(null);
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chaosHistory.length]);
+
+  const chaosIcon = (type) => {
+    const icons = {
+      server_crash: '💥',
+      security_breach: '🔓',
+      traffic_spike: '📈',
+      database_outage: '🗄️',
+      customer_escalation: '📞',
+      memory_leak: '🧠',
+      cert_expiry: '🔒',
+      network_partition: '🌐',
+    };
+    return icons[type] || '⚡';
+  };
+
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <span className="panel-title"><span className="icon">⚡</span> CHAOS ENGINE</span>
+        <span className="panel-meta">{chaosHistory.length} events</span>
+      </div>
+      <div className="panel-body">
+        {chaosHistory.length === 0 ? (
+          <div className="empty-state">
+            <span className="icon">🌡️</span>
+            <span>No chaos injected yet…</span>
+          </div>
+        ) : [...chaosHistory].reverse().map((c, i) => (
+          <div key={c.id || i} className="chaos-item">
+            <div className="chaos-head">
+              <span style={{fontSize:14}}>{chaosIcon(c.type)}</span>
+              <span className="chaos-type">{(c.type||'').toUpperCase().replace(/_/g,' ')}</span>
+              <span className={`badge ${sevColor(c.severity)}`}>{c.severity}</span>
+              <span className="chaos-time">{ago(c.triggered_at)}</span>
+            </div>
+            <div className="chaos-desc">{c.description}</div>
+            <div className="chaos-impact">↳ {c.impact}</div>
+          </div>
+        ))}
+        <div ref={bottomRef} />
+      </div>
+    </div>
+  );
+}
+
+// ─── Main App ──────────────────────────────────────────────────────────────
+function App() {
+  console.log('✓ App component mounting');
+  const [difficulty, setDifficulty] = useState('medium');
+  const [state, setState] = useState(null);
+  const [running, setRunning] = useState(false);
+  const [polling, setPolling] = useState(false);
+  const [lastUpdate, setLastUpdate] = useState(null);
+  const [showDetails, setShowDetails] = useState(false);
+  const pollingRef = useRef(null);
+
+  const fetchState = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/state?difficulty=${difficulty}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setState(data);
+      setLastUpdate(new Date().toLocaleTimeString());
+    } catch (e) {
+      // Backend not available
+    }
+  }, [difficulty]);
+
+  const autoStep = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/auto_step?difficulty=${difficulty}`, { method: 'POST' });
+      if (!res.ok) return;
+      const data = await res.json();
+      await fetchState();
+      if (data.done) {
+        setRunning(false);
+      }
+    } catch (e) {
+      // backend not available
+    }
+  }, [difficulty, fetchState]);
+
+  const handleReset = async () => {
+    try {
+      const res = await fetch(`${API}/reset?difficulty=${difficulty}`, { method: 'POST' });
+      if (!res.ok) { alert('Reset failed — is the backend running?'); return; }
+      await fetchState();
+      setRunning(true);
+      await autoStep();
+    } catch (e) {
+      alert(`Cannot connect to backend at ${API}. Start the backend first.`);
+    }
+  };
+
+  const handleStop = () => {
+    setRunning(false);
+  };
+
+  // Auto-step and poll when running
+  useEffect(() => {
+    if (running) {
+      autoStep();
+      pollingRef.current = setInterval(async () => {
+        await autoStep();
+      }, 2200);
+    } else {
+      clearInterval(pollingRef.current);
+    }
+    return () => clearInterval(pollingRef.current);
+  }, [running, autoStep]);
+
+  // Auto-reset when switching to uninitialized difficulty
+  useEffect(() => {
+    const checkAndReset = async () => {
+      try {
+        const res = await fetch(`${API}/state?difficulty=${difficulty}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        // If environment not initialized for this difficulty, reset it
+        if (data.status === 'not_initialized') {
+          const resetRes = await fetch(`${API}/reset?difficulty=${difficulty}`, { method: 'POST' });
+          if (resetRes.ok) {
+            const resetData = await resetRes.json();
+            setState(resetData);
+            setRunning(true);
+          }
+        } else {
+          setState(data);
+        }
+      } catch (e) {
+        // Backend not available
+      }
+    };
+    checkAndReset();
+  }, [difficulty]);
+
+  // Derive data
+  const obs = state?.observation || {};
+  const incidents = obs.active_incidents || [];
+  const alerts = obs.alerts || [];
+  const health = obs.system_health || null;
+  const riskLevel = obs.risk_level || 'low';
+  const actionLog = state?.action_log || [];
+  const chaosHistory = state?.chaos_history || [];
+  const rewardLog = state?.reward_log || [];
+  const trajectoryScore = state?.trajectory_score || 0;
+  const stepCount = state?.step_count || 0;
+
+  // Last reward breakdown from most recent action
+  const lastAction = actionLog[actionLog.length - 1];
+  const rewardBreakdown = lastAction?.reward_breakdown || null;
+
+  const dotClass = () => {
+    if (!running) return '';
+    if (riskLevel === 'critical') return 'crit';
+    if (riskLevel === 'high') return 'warn';
+    return 'live';
+  };
+
+  const getStatusLabel = () => {
+    if (state?.status === 'not_initialized') return 'INIT';
+    if (running) return 'LIVE';
+    if (state?.status === 'done') return 'DONE';
+    return 'READY';
+  };
+
+  return (
+    <>
+      <div className="app-header">
+        <div className="app-logo">
+          <div className="status-dot" style={{flexShrink:0}} data-risk={riskLevel}
+            className={`status-dot ${dotClass()}`} />
+          <span className="logo-badge">ACEA</span>
+          <span className="app-title">Autonomous Enterprise ChaosOps Arena</span>
+        </div>
+        <div className="header-controls">
+          <span style={{fontSize:9, color:'var(--dim)'}}>TASK:</span>
+          {['easy','medium','hard'].map(d => (
+            <button key={d} className={`diff-btn ${difficulty===d?'active':''}`}
+              onClick={() => { setDifficulty(d); setRunning(false); }}>
+              {d.toUpperCase()}
+            </button>
+          ))}
+          <span style={{fontSize:9, color:'var(--accent)', marginLeft:'6px', padding:'2px 6px', background:'var(--surface3)', borderRadius:'2px'}}>
+            {getStatusLabel()} | {stepCount} steps
+          </span>
+          {!running ? (
+            <button className="control-btn" onClick={handleReset}>⟳ RESET &amp; MONITOR</button>
+          ) : (
+            <button className="control-btn stop" onClick={handleStop}>⏹ STOP</button>
+          )}
+          <button className={`control-btn ${showDetails ? 'active' : ''}`} onClick={() => setShowDetails(!showDetails)} style={{marginLeft:'8px', background: showDetails ? 'rgba(88,166,255,0.2)' : 'transparent', borderColor: showDetails ? 'var(--accent)' : 'var(--border)'}}>
+            📊 INSIGHTS
+          </button>
+        </div>
+      </div>
+
+      {showDetails ? (
+        <div className="grid" style={{paddingBottom:'28px', gridTemplateColumns:'1fr 1fr', gridAutoRows:'auto'}}>
+          <RewardPanel
+            rewardBreakdown={rewardBreakdown}
+            rewardLog={rewardLog}
+            trajectoryScore={trajectoryScore}
+            stepCount={stepCount}
+          />
+          <ChaosEventsPanel chaosHistory={chaosHistory} />
+        </div>
+      ) : (
+        <div className="grid" style={{paddingBottom:'28px'}}>
+          <IncidentPanel incidents={incidents} alerts={alerts} />
+          <AgentDecisionPanel actions={actionLog} />
+          <SystemHealthPanel health={health} riskLevel={riskLevel} />
+          <ServiceCascadePanel incidents={incidents} health={health} />
+          <EnterpriseMetricsPanel state={state} />
+          <TeamPanel teams={state?.observation?.teams || []} />
+          <ReviewPanel reviews={state?.observation?.reviews || []} />
+        </div>
+      )}
+
+      <div className="statusbar">
+        <div className="statusbar-item">
+          <span>STATUS</span>
+          <span className="statusbar-val" style={{color: running ? 'var(--green)' : 'var(--dim)'}}>
+            {running ? 'MONITORING' : state?.status?.toUpperCase() || 'IDLE'}
+          </span>
+        </div>
+        <div className="statusbar-item">
+          <span>STEP</span>
+          <span className="statusbar-val">{stepCount}/{state?.max_steps || '—'}</span>
+        </div>
+        <div className="statusbar-item">
+          <span>EPISODE REWARD</span>
+          <span className="statusbar-val">{(state?.episode_reward||0).toFixed(4)}</span>
+        </div>
+        <div className="statusbar-item">
+          <span>TRAJECTORY</span>
+          <span className="statusbar-val">{trajectoryScore.toFixed(4)}</span>
+        </div>
+        <div className="statusbar-item">
+          <span>INCIDENTS</span>
+          <span className="statusbar-val" style={{color: incidents.length > 0 ? 'var(--red)' : 'var(--green)'}}>
+            {incidents.length}
+          </span>
+        </div>
+        <div className="statusbar-item" style={{marginLeft:'auto'}}>
+          <span>API</span>
+          <span className="statusbar-val">{API}</span>
+        </div>
+        {lastUpdate && (
+          <div className="statusbar-item">
+            <span>UPDATED</span>
+            <span className="statusbar-val">{lastUpdate}</span>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+try {
+  console.log('✓ Starting React render...');
+  ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  console.log('✓ React render complete');
+} catch (e) {
+  console.error('✗ Render error:', e);
+  document.body.innerHTML = '<div style="color: #ff6b6b; padding: 20px; font-family: monospace;"><b>RENDER ERROR:</b><br/>' + e.message + '<br/>' + e.stack + '</div>';
+}
+</script>
+<script>
+window.addEventListener('error', (e) => {
+  console.error('Global Error:', e.message, e.filename, e.lineno);
+  document.body.innerHTML = '<div style="color: red; padding: 20px; font-family: monospace;"><b>ERROR:</b> ' + e.message + '</div>';
+});
+window.addEventListener('unhandledrejection', (e) => {
+  console.error('Unhandled Promise:', e.reason);
+  document.body.innerHTML = '<div style="color: red; padding: 20px; font-family: monospace;"><b>ERROR:</b> ' + e.reason + '</div>';
+});
+</script></body>
+</html>
