@@ -1,5 +1,32 @@
-submission:
-  entry_point: SubmissionEntryPoint
+# Complete OpenEnv Configuration File
 
-inference:
-  entry_point: InferenceEntryPoint
+# This is a sample OpenEnv configuration file. Please replace the example values with actual configurations according to your application requirements.
+
+# Environment variables
+ENV_VARIABLE_1: "value1"
+ENV_VARIABLE_2: "value2"
+
+# Database configuration
+DATABASE:
+  TYPE: "mysql"
+  HOST: "localhost"
+  USER: "user"
+  PASSWORD: "password"
+  NAME: "database_name"
+
+# Cache settings
+CACHE:
+  ENABLED: true
+  BACKEND: "redis"
+
+# APIs
+APIS:
+  SERVICE_A:
+    ENABLED: true
+    URL: "http://service-a.example.com"
+  SERVICE_B:
+    ENABLED: false
+
+# Other settings
+OTHER_SETTINGS:
+  DEBUG_MODE: false
